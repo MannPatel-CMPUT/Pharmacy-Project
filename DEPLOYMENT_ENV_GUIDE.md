@@ -46,7 +46,10 @@ The old values in this repo's Git history are public. Do not reuse them.
 
 ### 4. Database
 
-**Do not set `DATABASE_URL` when deploying the Docker image.** The database is built into the image, with all interaction data and a few invented sample orders. If `DATABASE_URL` is set, delete it, because it replaces the built-in database.
+**Do not set `DATABASE_URL` on Render.** The database is built into the app, with all interaction data and a few invented sample orders. If `DATABASE_URL` is set, delete it, because it replaces the built-in database.
+
+- **Docker service:** nothing else to do. The Dockerfile builds the database.
+- **Python service:** add ` && python scripts/build_demo_db.py` to the end of the Build Command, running from the repo root. Without it, the interaction data loads after every start, which is slow.
 
 New accounts and orders last until the app restarts or redeploys. To keep them, set `DATABASE_URL` to a hosted database or a file on a persistent disk. On an empty database the interaction data loads after the first start, which can take several minutes.
 

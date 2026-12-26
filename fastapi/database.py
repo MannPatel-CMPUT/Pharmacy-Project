@@ -8,7 +8,10 @@ import os
 from pathlib import Path
 import logging
 
-SQLALCHEMY_DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./pharmacy.db")
+# One fixed place, so the server finds the database that scripts/build_demo_db.py made,
+# whichever folder each was started from.
+_DEFAULT_DATABASE = Path(__file__).resolve().parent.parent / "pharmacy.db"
+SQLALCHEMY_DATABASE_URL = os.getenv("DATABASE_URL") or f"sqlite:///{_DEFAULT_DATABASE}"
 
 _connect_args: dict = {}
 if SQLALCHEMY_DATABASE_URL.startswith("sqlite"):

@@ -1,10 +1,11 @@
 """
-Build the SQLite database that ships inside the Docker image.
+Build the SQLite database that ships with the app. The Dockerfile runs this, and hosts that
+run Python directly should add it to the end of their build command.
 
 Loads all interaction data and adds a few invented orders, so the app has everything it
 needs the moment it starts. Fails the build if anything is missing.
 
-    DATABASE_URL=sqlite:////path/to/pharmacy.db python scripts/build_demo_db.py
+    python scripts/build_demo_db.py
 """
 
 import sys

@@ -40,7 +40,7 @@ cp .env.example .env
 
 Default `.env` values work locally with SQLite.
 
-**Bundled interaction CSV:** `fastapi/data/db_drug_interactions.csv` is the full export (~21MB). The first time the API starts with an **empty** `pharmacy.db`, ingestion can take **several minutes** (normal); it runs **after** the server starts. To build the same ready-made database that Docker uses, run `python scripts/build_demo_db.py` with `DATABASE_URL` set to a new SQLite file.
+**Bundled interaction CSV:** `fastapi/data/db_drug_interactions.csv` is the full export (~21MB). The first time the API starts with an **empty** `pharmacy.db`, ingestion can take **several minutes** (normal); it runs **after** the server starts. To build the same ready-made database that Docker uses, run `python scripts/build_demo_db.py`.
 
 **Docker and Render:** the image builds its SQLite database, including the sample orders, while the image is being built. Nothing loads at startup and no outside database is needed. **Leave `DATABASE_URL` unset on Render**, because it would replace the built-in database. New accounts and orders last until the app restarts, then the clean copy returns. See `DEPLOYMENT_ENV_GUIDE.md`.
 
@@ -74,7 +74,7 @@ See `.env.example`.
 
 Key values:
 
-- `DATABASE_URL` (default: `sqlite:///./pharmacy.db`)
+- `DATABASE_URL` (default: `pharmacy.db` in the repo root)
 - `FRONTEND_URL` — comma-separated CORS origins; default in code includes `http://localhost:8000` and `http://localhost:8080`
 - `JWT_SECRET` — signing key for PairWise Rx auth cookies. Set it in production. If it is missing, or is one of the old values published in this repo, the app uses a random key and everyone is signed out on restart.
 - `DRUG_INTERACTIONS_CSV` — absolute path to `db_drug_interactions.csv` (Drug 1, Drug 2, Interaction Description). Loaded once on startup if the DB has no rows from that source yet. Put this in a **repo-root `.env`** file (loaded automatically when you start `uvicorn` from `fastapi/`).
