@@ -22,26 +22,21 @@ import bcrypt
 import jwt
 from fastapi import Request
 
-from database import PortalPasswordReset, PortalUser, SessionLocal
+from database import PortalUser, SessionLocal
 
 _logger = logging.getLogger(__name__)
-_ENV = os.getenv("ENV", "").lower()
-_IS_PRODUCTION = _ENV == "production"
-_DEV_JWT_DEFAULTS = frozenset({"dev-only-change-in-production", "dev-jwt-change-me"})
-_raw_jwt = os.getenv("JWT_SECRET")
-if _IS_PRODUCTION:
-    if not _raw_jwt or _raw_jwt in _DEV_JWT_DEFAULTS:
-        raise RuntimeError("JWT_SECRET must be set in production")
-    JWT_SECRET = _raw_jwt
-else:
-    if _raw_jwt:
-        JWT_SECRET = _raw_jwt
-    else:
-        JWT_SECRET = "dev-only-change-in-production"
-        _logger.warning("JWT_SECRET unset; using dev default (not for production).")
+# These appeared in the public repository, so anyone could sign a session with them.
+_PUBLIC_SECRETS = frozenset(
+    {"dev-only-change-in-production", "dev-jwt-change-me", "rxflow-dev-only-shared-secret"}
+)
+JWT_SECRET = os.getenv("JWT_SECRET", "")
+if not JWT_SECRET or JWT_SECRET in _PUBLIC_SECRETS:
+    JWT_SECRET = secrets.token_urlsafe(32)
+    _logger.warning("JWT_SECRET is unset or public; using a random one. Restarting signs everyone out.")
 JWT_ALG = "HS256"
 COOKIE_NAME = "pharma_auth"
 COOKIE_MAX_AGE = 7 * 24 * 60 * 60
+DEMO_EMAIL = "demo@pairwise.invalid"
 
 _lock = threading.Lock()
 
@@ -231,49 +226,13 @@ def clear_auth_cookie(response) -> None:
     response.delete_cookie(key=COOKIE_NAME, path="/")
 
 
-def create_password_reset(email: str) -> Optional[str]:
-    """Returns reset token if user exists, else None (caller still responds generically)."""
-    user = find_user_by_email(email)
-    if not user:
-        return None
-    token = secrets.token_urlsafe(32)
-    exp = datetime.now(timezone.utc) + timedelta(hours=1)
-    normalized = email.strip().lower()
-    with _lock, SessionLocal() as db:
-        # Drop any prior pending resets for this email so only one is active.
-        db.query(PortalPasswordReset).filter(
-            PortalPasswordReset.email == normalized
-        ).delete(synchronize_session=False)
-        db.add(PortalPasswordReset(email=normalized, token=token, exp=exp))
-        db.commit()
-    return token
-
-
-def reset_password_with_token(token: str, new_password: str) -> bool:
-    now = datetime.now(timezone.utc)
-    with _lock, SessionLocal() as db:
-        reset = (
-            db.query(PortalPasswordReset)
-            .filter(PortalPasswordReset.token == token)
-            .first()
-        )
-        if not reset:
-            return False
-        exp = reset.exp
-        if exp.tzinfo is None:
-            exp = exp.replace(tzinfo=timezone.utc)
-        if now > exp:
-            db.delete(reset)
-            db.commit()
-            return False
-        user = (
-            db.query(PortalUser)
-            .filter(PortalUser.email.ilike(reset.email))
-            .first()
-        )
-        if not user:
-            return False
-        user.password_hash = _hash_password(new_password)
-        db.delete(reset)
-        db.commit()
-        return True
+def get_or_create_demo_user() -> dict[str, Any]:
+    """The shared account behind "Try the demo". Nobody knows its password, so only that button opens it."""
+    user = find_user_by_email(DEMO_EMAIL)
+    if user:
+        return user
+    # Someone may have signed up as "demo". Their account must never be handed to visitors.
+    username = "demo"
+    while find_user_by_username(username):
+        username = f"demo-{secrets.token_hex(3)}"
+    return create_user(username, DEMO_EMAIL, "", secrets.token_urlsafe(32))

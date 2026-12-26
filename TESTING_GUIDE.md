@@ -2,27 +2,12 @@
 
 ## 📍 Where Your Data Is Stored
 
-### 1. **User Accounts** 
-**Location:** `/app/fastapi/data/portal_users.json`
-- Stores all registered users (traditional signup + Google OAuth)
-- Contains: username, email, hashed password, user ID
-- Auto-created when someone signs up or uses Google OAuth
+User accounts, patient orders and interaction data share one SQLite database.
 
-### 2. **Patient/Prescription Data**
-**Location:** `/app/pharmacy.db` (SQLite database)
-- **Size:** 55 MB
-- **Tables:**
-  - `intakes` - All prescriptions/patient data
-  - `status_history` - Tracks who changed what and when
-  - `drugs` - Drug database
-  - `drug_interactions` - Drug interaction data
-  - Other supporting tables
+- **Docker / Render:** `/app/data/pharmacy.db`, built into the image with invented sample orders. New accounts and orders are cleared when the app restarts.
+- **Local:** the file in `DATABASE_URL` (default `pharmacy.db`).
 
-### 3. **Current Status**
-- ✅ Database: Active (55 MB)
-- ⚠️ Users file: Will be created when first user signs up
-- ✅ Google OAuth: Working
-- ✅ Prescriptions: 0 (clean database, ready for testing)
+To look around without an account, click **Try the demo** on the sign-in page.
 
 ---
 
@@ -31,7 +16,7 @@
 ### **Scenario 1: Sign Up with Google OAuth**
 
 #### Test New Google User:
-1. **Visit:** https://pharmacy-project-1-7naf.onrender.com/login
+1. **Visit:** https://pharmacy-project-h50a.onrender.com/login
 2. **Click:** "Continue with Google"
 3. **Select:** Your Google account
 4. **Result:** 
@@ -42,8 +27,7 @@
 
 #### Verify User Creation:
 ```bash
-# Check users file was created
-cat /app/fastapi/data/portal_users.json
+sqlite3 /app/data/pharmacy.db "SELECT username, email FROM portal_users;"
 ```
 
 ---
@@ -267,23 +251,23 @@ Now you have 3 users:
 
 ### Check User Accounts:
 ```bash
-cat /app/fastapi/data/portal_users.json | python3 -m json.tool
+sqlite3 /app/data/pharmacy.db "SELECT id, username, email FROM portal_users;"
 ```
 
 ### Check Prescriptions:
 ```bash
-sqlite3 /app/pharmacy.db "SELECT id, patient_name, status, created_by, assigned_to FROM intakes;"
+sqlite3 /app/data/pharmacy.db "SELECT id, patient_name, status, created_by, assigned_to FROM intakes;"
 ```
 
 ### Check Status History:
 ```bash
-sqlite3 /app/pharmacy.db "SELECT * FROM status_history ORDER BY changed_at DESC LIMIT 10;"
+sqlite3 /app/data/pharmacy.db "SELECT * FROM status_history ORDER BY changed_at DESC LIMIT 10;"
 ```
 
 ### Check All Users via API:
 ```bash
 # Must be authenticated
-curl https://pharmacy-project-1-7naf.onrender.com/api/auth/users \
+curl https://pharmacy-project-h50a.onrender.com/api/auth/users \
   -H "Cookie: [your-session-cookie]"
 ```
 
@@ -310,8 +294,8 @@ curl https://pharmacy-project-1-7naf.onrender.com/api/auth/users \
 - [ ] Assignment modal shows user emails
 
 ### Data Persistence:
-- [ ] Prescriptions persist across sessions
-- [ ] User accounts persist
+- [ ] Prescriptions persist across sessions (until the app restarts on Docker / Render)
+- [ ] User accounts persist (same limit)
 - [ ] Status history tracked correctly
 - [ ] `created_by` field populated
 - [ ] `assigned_to` field updates correctly
@@ -324,22 +308,22 @@ After testing:
 
 1. **Total Users Created:**
    ```bash
-   cat /app/fastapi/data/portal_users.json | grep -c '"username"'
+   sqlite3 /app/data/pharmacy.db "SELECT COUNT(*) FROM portal_users;"
    ```
 
 2. **Total Prescriptions:**
    ```bash
-   sqlite3 /app/pharmacy.db "SELECT COUNT(*) FROM intakes;"
+   sqlite3 /app/data/pharmacy.db "SELECT COUNT(*) FROM intakes;"
    ```
 
 3. **Status History Entries:**
    ```bash
-   sqlite3 /app/pharmacy.db "SELECT COUNT(*) FROM status_history;"
+   sqlite3 /app/data/pharmacy.db "SELECT COUNT(*) FROM status_history;"
    ```
 
 4. **Database Size:**
    ```bash
-   du -h /app/pharmacy.db
+   du -h /app/data/pharmacy.db
    ```
 
 ---
@@ -351,14 +335,14 @@ After testing:
 - [ ] Google OAuth users have no password (secure)
 - [ ] Session expires after 7 days
 - [ ] CORS only allows configured origins
-- [ ] All API endpoints require authentication
+- [ ] Order endpoints (`/intakes`) do not require sign-in, so use invented patients only
 
 ---
 
 ## 🚀 Production Checklist
 
 Before going live:
-- [ ] Test with real pharmacist accounts
+- [ ] Try the demo button opens the workspace with sample orders
 - [ ] Verify drug interaction database is complete
 - [ ] Test prescription workflow end-to-end
 - [ ] Verify backup strategy for database
@@ -372,7 +356,7 @@ Before going live:
 
 After testing, you should have data like:
 
-**Users (portal_users.json):**
+**Users (`portal_users` table):**
 ```json
 {
   "users": [

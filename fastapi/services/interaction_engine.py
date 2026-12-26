@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from itertools import combinations
+from itertools import chain, combinations, product
 from typing import Optional
 
 from sqlalchemy import func
@@ -93,12 +93,12 @@ def detect_interactions(
     seen_pairs: set[tuple[str, str]] = set()
     findings: list[dict] = []
 
-    if current_meds:
-        candidate_pairs = ((a, b) for a in new_meds for b in current_meds if a != b)
-    else:
-        candidate_pairs = combinations(new_meds, 2)
+    # New medicines can interact with each other as well as with the current ones.
+    candidate_pairs = chain(combinations(new_meds, 2), product(new_meds, current_meds))
 
     for med_a, med_b in candidate_pairs:
+        if med_a == med_b:
+            continue
         left, right = _ordered_names(med_a, med_b)
         pair = (left, right)
         if pair in seen_pairs:
@@ -140,3 +140,13 @@ def detect_interactions(
         )
 
     return findings
+
+
+def find_unrecognized(db: Session, *medication_lists: Optional[str]) -> list[str]:
+    """Medicines with no data. Without this, a misspelled name would look like a safe result."""
+    names = dict.fromkeys(name for raw in medication_lists for name in normalize_and_match(raw, db))
+    return [
+        name
+        for name in names
+        if not any(_get_drug_by_canonical_name(db, term) for term in expanded_terms_for_matching(name))
+    ]

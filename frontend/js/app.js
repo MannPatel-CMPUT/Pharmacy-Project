@@ -8,7 +8,14 @@
        _parsePatientContext, fetchWithTimeout, _tokenize, computeAllergyWarnings,
        computeLifestyleWarnings, parseCounselingPoints */
     /* ============ Rendering ============ */
-    function renderInteractionsList(interactions = []) {
+    function renderUnrecognized(names = []) {
+      if (!names.length) return '';
+      return `<div class="warn-box lifestyle" data-testid="unrecognized-medications" style="margin-bottom:10px;"><i data-lucide="help-circle"></i><div><strong>Not checked: ${esc(names.join(', '))}.</strong> No data was found under ${names.length === 1 ? 'this name' : 'these names'}. Check the spelling or use the generic name.</div></div>`;
+    }
+
+    function renderInteractionsList(interactions = [], unrecognized = []) {
+      if (!interactions.length && unrecognized.length) return renderUnrecognized(unrecognized);
+      if (unrecognized.length) return renderUnrecognized(unrecognized) + renderInteractionsList(interactions);
       if (!interactions.length) {
         return `<div class="empty-callout"><i data-lucide="check-circle-2"></i> No known drug-drug interactions found in current knowledge base.</div>`;
       }
@@ -55,7 +62,7 @@
           <span class="risk-badge ${rc}"><i data-lucide="${ri}"></i> ${esc(risk)}</span>
         </div>
         <div class="section-head"><i data-lucide="shield-alert"></i>Drug interactions <span class="count-pill">${interactions.length}</span></div>
-        ${renderInteractionsList(interactions)}
+        ${renderInteractionsList(interactions, data.unrecognizedMedications)}
       `;
       if (allergyWarnings.length) {
         html += `
@@ -292,7 +299,8 @@
         return idx < acc ? idx : acc;
       }, 99);
     }
-    function overallRiskFromInteractions(interactions) {
+    function overallRiskFromInteractions(interactions, unrecognized = []) {
+      if (!interactions.length && unrecognized.length) return 'Unknown';
       const idx = highestSevIdxFromInteractions(interactions);
       return idx <= 0 ? 'Very High'
            : idx === 1 ? 'High'
@@ -322,7 +330,7 @@
       const ctx = _parsePatientContext(intake.notes);
       const allergyWarnings = computeAllergyWarnings(intake.patient_allergies, intake.medications, intake.current_medications);
       const lifestyleWarnings = computeLifestyleWarnings(ctx, intake.medications, intake.current_medications);
-      const overallRisk = overallRiskFromInteractions(interactions);
+      const overallRisk = overallRiskFromInteractions(interactions, intake.unrecognized_medications);
       const rc = _riskClass(overallRisk);
       const ri = _riskIcon(overallRisk);
 
@@ -379,7 +387,7 @@
 
           <div class="ix-section">
             <div class="section-head"><i data-lucide="shield-alert"></i>Drug interactions <span class="count-pill">${interactions.length}</span></div>
-            ${renderInteractionsList(interactions)}
+            ${renderInteractionsList(interactions, intake.unrecognized_medications)}
           </div>
 
           ${allergyWarnings.length ? `
@@ -496,7 +504,9 @@
       const allergyWarnings  = computeAllergyWarnings(intake.patient_allergies, intake.medications, intake.current_medications);
       const lifestyleWarnings = computeLifestyleWarnings(ctx, intake.medications, intake.current_medications);
       const counselingPoints = parseCounselingPoints(intake.counseling_points || '');
-      const overallRisk = overallRiskFromInteractions(interactions);
+      const overallRisk = overallRiskFromInteractions(interactions, intake.unrecognized_medications);
+
+      const unrecognized = intake.unrecognized_medications || [];
 
       const { jsPDF } = window.jspdf;
       const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'letter' });
@@ -642,7 +652,7 @@
         doc.setFont('helvetica', 'italic');
         doc.setFontSize(9);
         doc.setTextColor(...muted);
-        doc.text('No interactions detected.', RX, yR);
+        doc.text(unrecognized.length ? doc.splitTextToSize(`Not checked, no data found: ${unrecognized.join(', ')}`, COL_W)[0] : 'No interactions detected.', RX, yR);
         yR += 14;
       } else {
         doc.setFontSize(9.5);

@@ -190,21 +190,3 @@ class TestAuditAttribution:
         assert isinstance(hist, list) and len(hist) >= 1
         attributed = [h for h in hist if (h.get("changed_by") or "").lower() == "maria"]
         assert attributed, f"no audit entry with changed_by=maria found: {hist[-3:]}"
-
-
-# ---------- forgot/reset password (demo) ----------
-class TestPasswordReset:
-    def test_forgot_returns_reset_url(self):
-        s = requests.Session()
-        s.headers.update({"Content-Type": "application/json"})
-        r = s.post(f"{BASE_URL}/api/auth/forgot-password",
-                   json={"email": "maria@example.com"})
-        # demo behaviour: should return JSON with reset_url OR ok:true
-        assert r.status_code in (200, 202, 404)
-
-    def test_reset_without_token_invalid(self):
-        s = requests.Session()
-        s.headers.update({"Content-Type": "application/json"})
-        r = s.post(f"{BASE_URL}/api/auth/reset-password",
-                   json={"password": "newpassword123"})
-        assert r.status_code in (400, 401, 422)

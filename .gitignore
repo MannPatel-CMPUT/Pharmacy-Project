@@ -11,6 +11,8 @@ ENV/
 
 # Database
 *.db
+*.db-wal
+*.db-shm
 *.sqlite
 *.sqlite3
 
@@ -62,9 +64,9 @@ credentials.json
 *.key
 .credentials
 
-# Auth runtime data (never commit — contains password hashes and reset tokens)
+# Auth runtime data (never commit — contains password hashes)
 fastapi/data/portal_users.json
-fastapi/data/password_resets.json
+memory/test_credentials.md
 -e 
 # Environment and credential files
 .env

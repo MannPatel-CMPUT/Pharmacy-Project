@@ -9,7 +9,7 @@ Pull a model into Ollama (once per machine/volume):
 
 Open app (PairWise Rx + pharmacy workspace on one port):
   http://localhost:8000
-  (Splash → sign up / sign in / forgot password → /workspace dashboard. React shell is built into the `api` image.)
+  (Splash → try the demo / sign up / sign in → /workspace dashboard. React shell is built into the `api` image.)
 
 If the UI looks old after you changed frontend/ (hard refresh not enough):
   From the repo root (where docker-compose.yml lives):

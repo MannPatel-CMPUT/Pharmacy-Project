@@ -2,6 +2,7 @@ from sqlalchemy import create_engine, Column, Integer, String, DateTime, Text, F
 from sqlalchemy import event, text
 from sqlalchemy.orm import declarative_base, sessionmaker, relationship
 from datetime import datetime, timezone
+import csv
 import json
 import os
 from pathlib import Path
@@ -183,17 +184,6 @@ class PortalUser(Base):
     phone = Column(String, nullable=True, default="")
     password_hash = Column(String, nullable=False)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
-
-
-class PortalPasswordReset(Base):
-    """Short-lived password-reset tokens (1 h). Persistent so a redeploy mid-reset works."""
-
-    __tablename__ = "portal_password_resets"
-
-    id = Column(Integer, primary_key=True, index=True)
-    email = Column(String, nullable=False, index=True)
-    token = Column(String, unique=True, nullable=False, index=True)
-    exp = Column(DateTime, nullable=False)
 
 
 def get_db():
@@ -441,6 +431,43 @@ def _load_seed_interactions_json() -> None:
         db.close()
 
 
+def _apply_curated_interactions() -> None:
+    """
+    Apply ``fastapi/data/curated_interactions.csv``, a short list reviewed by hand.
+
+    It wins over the large CSV, where severity is only estimated from the wording of each
+    description. Safe to run on every startup.
+    """
+    path = Path(__file__).resolve().parent / "data" / "curated_interactions.csv"
+    if not path.is_file():
+        return
+
+    from services.knowledge_repository import ensure_alias, get_or_create_drug, ordered_pair
+
+    with SessionLocal() as db, path.open(encoding="utf-8-sig", newline="") as f:
+        try:
+            for row in csv.DictReader(f):
+                drugs = [get_or_create_drug(db, row[side]) for side in ("drug_a", "drug_b")]
+                for drug in drugs:
+                    ensure_alias(db, drug, drug.generic_name)
+                a_id, b_id = ordered_pair(drugs[0].id, drugs[1].id)
+                item = db.query(DrugInteraction).filter_by(drug_a_id=a_id, drug_b_id=b_id).first()
+                if item is None:
+                    item = DrugInteraction(drug_a_id=a_id, drug_b_id=b_id)
+                    db.add(item)
+                effect = row["clinical_effect"][:1].upper() + row["clinical_effect"][1:]
+                item.severity = row["severity"]
+                item.description = item.clinical_effect = effect
+                item.mechanism = row["mechanism"]
+                item.monitoring = row["monitoring"]
+                item.source = row["source"]
+                db.flush()
+            db.commit()
+        except Exception:
+            db.rollback()
+            logger.exception("Failed to apply curated interactions")
+
+
 def init_db_schema() -> None:
     """Create tables and run lightweight migrations (fast; safe before accepting traffic)."""
     Base.metadata.create_all(bind=engine)
@@ -451,6 +478,7 @@ def init_db_interaction_sources() -> None:
     """Load large CSV + JSON seed into ``drug_interactions`` (can take many minutes)."""
     _load_ddii_csv_if_configured()
     _load_seed_interactions_json()
+    _apply_curated_interactions()
 
 
 def init_db() -> None:

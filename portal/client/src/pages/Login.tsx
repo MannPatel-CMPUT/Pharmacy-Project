@@ -11,6 +11,7 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [openingDemo, setOpeningDemo] = useState(false);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -42,6 +43,19 @@ export default function Login() {
     }
   }
 
+  async function openDemo() {
+    setError("");
+    setOpeningDemo(true);
+    try {
+      const res = await fetch("/api/auth/demo", { method: "POST", credentials: "include" });
+      if (!res.ok) throw new Error();
+      window.location.href = "/workspace";
+    } catch {
+      setError("The demo didn’t open. Please try again in a moment.");
+      setOpeningDemo(false);
+    }
+  }
+
   // REMINDER: DO NOT HARDCODE THE URL, OR ADD ANY FALLBACKS OR REDIRECT URLS, THIS BREAKS THE AUTH
   function handleGoogleSignIn() {
     // Redirect to backend Google OAuth endpoint
@@ -54,10 +68,22 @@ export default function Login() {
       <div className="auth-wrap">
         <BrandRow envLabel="Sign in" />
         <div className="glass-card">
-          <h1>Welcome back</h1>
+          <h1>Welcome</h1>
           <p className="sub">
-            Access the PairWise Rx workspace to triage prescriptions and screen drug pairs.
+            Triage prescriptions and screen drug pairs in the PairWise Rx workspace.
           </p>
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={openDemo}
+            disabled={openingDemo}
+            data-testid="demo-button"
+          >
+            {openingDemo ? "Opening the demo…" : "Try the demo"}
+            <ArrowRight />
+          </button>
+          <p className="demo-note">No account needed. It opens with sample orders.</p>
+          <div className="divider"><span>or sign in</span></div>
           <form onSubmit={onSubmit} noValidate>
             <div className="field">
               <label htmlFor="username">Username</label>
@@ -110,7 +136,7 @@ export default function Login() {
             ) : null}
 
             <button
-              className="btn-primary"
+              className="btn-secondary"
               type="submit"
               disabled={loading}
               data-testid="login-submit-button"
@@ -129,11 +155,7 @@ export default function Login() {
             </button>
           </form>
 
-          <div style={{ margin: "20px 0", textAlign: "center", color: "#94a3b8", fontSize: "0.875rem", display: "flex", alignItems: "center", gap: "12px" }}>
-            <div style={{ flex: 1, height: "1px", background: "#e2e8f0" }}></div>
-            <span>or</span>
-            <div style={{ flex: 1, height: "1px", background: "#e2e8f0" }}></div>
-          </div>
+          <div className="divider"><span>or</span></div>
 
           <button
             type="button"
@@ -175,11 +197,6 @@ export default function Login() {
           </button>
 
           <div className="footer-links" style={{ marginTop: 14 }}>
-            <Link to="/forgot-password" data-testid="login-forgot-link">
-              Forgot password?
-            </Link>
-          </div>
-          <div className="footer-links">
             New to PairWise Rx?{" "}
             <Link to="/signup" data-testid="login-signup-link">
               Create an account
