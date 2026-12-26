@@ -1,0 +1,5 @@
+drug_a,drug_b,severity,clinical_effect,mechanism,monitoring,source
+warfarin,ibuprofen,major,increased bleeding risk,additive bleeding risk,watch for bruising black stools or bleeding,curated
+simvastatin,clarithromycin,contraindicated,increased statin toxicity,CYP3A4 inhibition,watch muscle pain or weakness,curated
+alprazolam,hydrocodone,major,increased CNS depression,additive sedation,monitor breathing and drowsiness,curated
+lisinopril,potassium,moderate,increased potassium levels,ACE inhibition effect,monitor weakness or palpitations,curated

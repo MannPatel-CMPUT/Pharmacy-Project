@@ -55,6 +55,8 @@ class IntakeOut(BaseModel):
     stage_display: str = ""
     pickup_ready: bool = False
     workflow_hint: str = ""
+    # Entered medicines with no interaction data (computed)
+    unrecognized_medications: List[str] = []
 
 
 class CounselingPointsUpdate(BaseModel):
@@ -100,5 +102,6 @@ class EvaluateIntakeResponse(BaseModel):
     interactions: List[EvaluateInteractionItem]
     allergyWarnings: List[str]
     lifestyleWarnings: List[str]
+    unrecognizedMedications: List[str] = []
     overallRisk: str
     error: Optional[str] = None

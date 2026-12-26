@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from schemas.auth import ForgotPasswordBody, LoginBody, ResetPasswordBody, SignupBody
+from schemas.auth import LoginBody, SignupBody
 from services import auth_service
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -9,6 +9,8 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 @router.post("/signup")
 def signup(body: SignupBody):
+    if body.email.lower() == auth_service.DEMO_EMAIL:
+        raise HTTPException(status_code=409, detail="That email is already registered.")
     digits = "".join(c for c in body.phone if c.isdigit())
     if len(digits) < 10:
         raise HTTPException(status_code=400, detail="Enter a phone number with at least 10 digits.")
@@ -42,6 +44,15 @@ def login(body: LoginBody):
     return resp
 
 
+@router.post("/demo")
+def demo():
+    """Sign in to the shared demo account, without a password."""
+    user = auth_service.get_or_create_demo_user()
+    resp = JSONResponse({"ok": True, "username": user["username"]})
+    auth_service.set_auth_cookie(resp, auth_service.create_token(int(user["id"]), user["username"]))
+    return resp
+
+
 @router.post("/logout")
 def logout():
     resp = JSONResponse({"ok": True})
@@ -72,28 +83,6 @@ def me(request: Request):
             "phone": user["phone"],
         }
     }
-
-
-@router.post("/forgot-password")
-def forgot_password(body: ForgotPasswordBody, request: Request):
-    token = auth_service.create_password_reset(body.email)
-    # Prefer X-Forwarded-* (set by upstream reverse proxy) so the link points to
-    # the public host, not 127.0.0.1.
-    fwd_host = request.headers.get("x-forwarded-host") or request.headers.get("host")
-    fwd_proto = request.headers.get("x-forwarded-proto", "http")
-    base = f"{fwd_proto}://{fwd_host}" if fwd_host else str(request.base_url).rstrip("/")
-    out: dict = {"ok": True, "message": "If an account exists for that email, you can reset your password below."}
-    if token:
-        out["reset_url"] = f"{base}/reset-password?token={token}"
-    return out
-
-
-@router.post("/reset-password")
-def reset_password(body: ResetPasswordBody):
-    ok = auth_service.reset_password_with_token(body.token, body.new_password)
-    if not ok:
-        raise HTTPException(status_code=400, detail="Invalid or expired reset link.")
-    return {"ok": True}
 
 
 @router.get("/users")

@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 from typing import Optional, List
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 import json
 import logging
 
@@ -10,6 +10,7 @@ from schemas.intake import IntakeCreate, EvaluateIntakeRequest, IntakeOut
 from database import Intake, StatusHistory
 from services.counseling_service import generate_counseling
 from services.drug_interaction_service import check_drug_interactions, generate_counseling_points
+from services.interaction_engine import find_unrecognized
 from services.normalization_service import normalize_and_match
 from services.clinical_context_service import build_allergy_warnings, build_lifestyle_warnings
 
@@ -66,11 +67,15 @@ def can_user_modify_intake(intake: Intake, username: Optional[str]) -> bool:
 def enrich_intake_out(intake: Intake) -> IntakeOut:
     """Add workflow labels for UI / browser notifications (pickup-ready, stage name)."""
     base = IntakeOut.model_validate(intake)
+    db = object_session(intake)
     return base.model_copy(
         update={
             "stage_display": STAGE_DISPLAY.get(intake.status, intake.status.replace("_", " ").title()),
             "pickup_ready": is_pickup_ready(intake.status),
             "workflow_hint": next_stage_hint(intake.status),
+            "unrecognized_medications": (
+                find_unrecognized(db, intake.medications, intake.current_medications) if db else []
+            ),
         }
     )
 
@@ -297,6 +302,7 @@ def evaluate_intake_interactions(db: Session, data: EvaluateIntakeRequest) -> di
             patient_gender=data.patient_gender,
         )
         raw_interactions = _sort_interactions_by_severity(raw_interactions)
+        unrecognized = find_unrecognized(db, data.medications, data.current_medications)
     except Exception:
         logger.exception("evaluate_intake: interaction detection failed")
         return {
@@ -347,12 +353,17 @@ def evaluate_intake_interactions(db: Session, data: EvaluateIntakeRequest) -> di
     if not structured and (allergy_warnings or lifestyle_warnings):
         highest_risk_idx = max(highest_risk_idx, 1)
 
+    overall_risk = _RISK_ORDER[highest_risk_idx]
+    if unrecognized and overall_risk == "None":
+        overall_risk = "Unknown"
+
     return {
         "success": True,
         "interactions": structured,
         "allergyWarnings": allergy_warnings,
         "lifestyleWarnings": lifestyle_warnings,
-        "overallRisk": _RISK_ORDER[highest_risk_idx],
+        "unrecognizedMedications": unrecognized,
+        "overallRisk": overall_risk,
     }
 
 

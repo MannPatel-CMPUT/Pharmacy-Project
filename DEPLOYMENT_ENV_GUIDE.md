@@ -3,7 +3,7 @@
 ## Overview
 This application requires environment variables to be set in your hosting platform (Render, Vercel, Railway, etc.) for production deployment.
 
-## Required Environment Variables
+## Environment Variables
 
 ### 1. Google OAuth Configuration
 Set these in your hosting platform's environment variables panel:
@@ -42,12 +42,13 @@ JWT_SECRET=<generate-a-random-secret-key>
 python -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
-### 4. Database Configuration
+The old values in this repo's Git history are public. Do not reuse them.
 
-```
-DATABASE_URL=<your-database-url>
-PORTAL_USERS_PATH=/app/fastapi/data/portal_users.json
-```
+### 4. Database
+
+**Do not set `DATABASE_URL` when deploying the Docker image.** The database is built into the image, with all interaction data and a few invented sample orders. If `DATABASE_URL` is set, delete it, because it replaces the built-in database.
+
+New accounts and orders last until the app restarts or redeploys. To keep them, set `DATABASE_URL` to a hosted database or a file on a persistent disk. On an empty database the interaction data loads after the first start, which can take several minutes.
 
 ## How to Set Environment Variables
 
@@ -97,7 +98,14 @@ After setting environment variables, configure your OAuth client:
 
 ## Verification
 
-After deployment, verify OAuth is configured:
+After deployment, check that the database works:
+```
+curl https://your-app.onrender.com/health
+```
+
+`database` should be `ok` and `interactions` should be `loaded`.
+
+Then verify OAuth is configured:
 ```
 curl https://your-app.onrender.com/auth/google/status
 ```

@@ -18,14 +18,17 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
-from database import init_db_interaction_sources, init_db_schema
+from database import DrugInteraction, SessionLocal, init_db_interaction_sources, init_db_schema
 from routers.auth import router as auth_router
 from routers.config import router as config_router
 from routers.intakes import router as intakes_router
 from routers.google_auth import router as google_auth_router
 from routers.admin import router as admin_router
 from services import auth_service
+import logging
 import os
+
+logger = logging.getLogger(__name__)
 
 
 _REPO_ROOT = _repo_root
@@ -39,7 +42,7 @@ _PORTAL_ASSETS = _PORTAL_DIST / "assets"
 _PORTAL_OK = _PORTAL_INDEX.is_file() and _PORTAL_ASSETS.is_dir()
 
 _PORTAL_SHELL_PREFIXES = frozenset(
-    {"login", "signup", "forgot-password", "reset-password"}
+    {"login", "signup"}
 )
 
 _PORTAL_SETUP_HTML = """<!DOCTYPE html>
@@ -117,7 +120,7 @@ app = FastAPI(
 # Add session middleware for OAuth (required by authlib)
 app.add_middleware(
     SessionMiddleware,
-    secret_key=os.getenv("JWT_SECRET", "rxflow-dev-only-shared-secret"),
+    secret_key=auth_service.JWT_SECRET,
     max_age=7 * 24 * 60 * 60,  # 7 days
 )
 
@@ -139,7 +142,21 @@ _HTML_NO_CACHE = {
 
 @app.get("/health")
 def health_check():
-    return {"status": "ok", "message": "PairWise Rx API is running"}
+    """Always 200 while the process is up. `database` and `interactions` say whether it can do its job."""
+    database, interactions = "ok", "missing"
+    try:
+        with SessionLocal() as db:
+            if db.query(DrugInteraction.id).first():
+                interactions = "loaded"
+    except Exception:
+        logger.exception("Health check could not reach the database")
+        database, interactions = "unavailable", "unavailable"
+    return {
+        "status": "ok",
+        "message": "PairWise Rx API is running",
+        "database": database,
+        "interactions": interactions,
+    }
 
 
 app.include_router(auth_router)
